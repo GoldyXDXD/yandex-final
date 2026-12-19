@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"strconv"
 	"time"
 )
@@ -13,6 +14,24 @@ type Task struct {
 	Repeat  string `json:"repeat"`
 }
 
+func GetTask(id string) (*Task, error) {
+	var (
+		task   Task
+		taskID int64
+	)
+
+	err := db.QueryRow(
+		`SELECT id, date, title, comment, repeat FROM scheduler WHERE id = ?`,
+		id,
+	).Scan(&taskID, &task.Date, &task.Title, &task.Comment, &task.Repeat)
+	if err != nil {
+		return nil, err
+	}
+
+	task.ID = strconv.FormatInt(taskID, 10)
+	return &task, nil
+}
+
 func AddTask(task *Task) (int64, error) {
 	var id int64
 
@@ -22,6 +41,23 @@ func AddTask(task *Task) (int64, error) {
 		id, err = res.LastInsertId()
 	}
 	return id, err
+}
+
+func UpdateTask(task *Task) error {
+	query := `UPDATE scheduler SET date = ?, title = ?, comment = ?, repeat = ? WHERE id = ?`
+	res, err := db.Exec(query, task.Date, task.Title, task.Comment, task.Repeat, task.ID)
+	if err != nil {
+		return err
+	}
+
+	count, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return fmt.Errorf("incorrect id for updating task")
+	}
+	return nil
 }
 
 func Tasks(limit int, search string) ([]*Task, error) {
