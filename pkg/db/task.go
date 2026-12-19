@@ -1,5 +1,10 @@
 package db
 
+import (
+	"strconv"
+	"time"
+)
+
 type Task struct {
 	ID      string `json:"id"`
 	Date    string `json:"date"`
@@ -17,4 +22,48 @@ func AddTask(task *Task) (int64, error) {
 		id, err = res.LastInsertId()
 	}
 	return id, err
+}
+
+func Tasks(limit int, search string) ([]*Task, error) {
+	tasks := make([]*Task, 0)
+
+	var (
+		query string
+		args  []any
+	)
+
+	if search == "" {
+		query = `SELECT id, date, title, comment, repeat FROM scheduler ORDER BY date LIMIT ?`
+		args = []any{limit}
+	} else if date, err := time.Parse("02.01.2006", search); err == nil {
+		query = `SELECT id, date, title, comment, repeat FROM scheduler WHERE date = ? ORDER BY date LIMIT ?`
+		args = []any{date.Format("20060102"), limit}
+	} else {
+		query = `SELECT id, date, title, comment, repeat FROM scheduler WHERE title LIKE ? OR comment LIKE ? ORDER BY date LIMIT ?`
+		like := "%" + search + "%"
+		args = []any{like, like, limit}
+	}
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			task Task
+			id   int64
+		)
+		if err := rows.Scan(&id, &task.Date, &task.Title, &task.Comment, &task.Repeat); err != nil {
+			return nil, err
+		}
+		task.ID = strconv.FormatInt(id, 10)
+		tasks = append(tasks, &task)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return tasks, nil
 }
