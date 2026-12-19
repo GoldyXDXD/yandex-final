@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 
+	"go_final_project/pkg/api"
 	"go_final_project/pkg/db"
 )
 
@@ -26,6 +27,7 @@ func main() {
 	}
 
 	http.Handle("/", http.FileServer(http.Dir(webDir)))
+	api.Init()
 
 	if err := http.ListenAndServe(":"+port, nil); err != nil {
 		log.Fatal(err)
