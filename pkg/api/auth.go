@@ -37,52 +37,56 @@ func signinHandler(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, map[string]string{"error": "Неверный пароль"})
+		writeJSON(w, map[string]string{"error": "Неверный пароль"}, http.StatusBadRequest)
 		return
 	}
 
 	pass := os.Getenv("TODO_PASSWORD")
 	if req.Password != pass {
-		writeJSON(w, map[string]string{"error": "Неверный пароль"})
+		writeJSON(w, map[string]string{"error": "Неверный пароль"}, http.StatusBadRequest)
 		return
 	}
 
 	token, err := createToken(pass)
 	if err != nil {
-		writeJSON(w, map[string]string{"error": "Неверный пароль"})
+		writeJSON(w, map[string]string{"error": "Неверный пароль"}, http.StatusBadRequest)
 		return
 	}
 
-	writeJSON(w, map[string]string{"token": token})
+	writeJSON(w, map[string]string{"token": token}, http.StatusOK)
 }
 
 func auth(next http.HandlerFunc) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// смотрим наличие пароля
 		pass := os.Getenv("TODO_PASSWORD")
-		if len(pass) > 0 {
-			var jwt string // JWT-токен из куки
-			// получаем куку
-			cookie, err := r.Cookie("token")
-			if err == nil {
-				jwt = cookie.Value
-			}
-			var valid bool
-			// здесь код для валидации и проверки JWT-токена
-			claims := &authClaims{}
-			token, err := jwtlib.ParseWithClaims(jwt, claims, func(t *jwtlib.Token) (any, error) {
-				return []byte(pass), nil
-			})
-			if err == nil && token.Valid && claims.Hash == passwordHash(pass) {
-				valid = true
-			}
-
-			if !valid {
-				// возвращаем ошибку авторизации 401
-				http.Error(w, "Authentification required", http.StatusUnauthorized)
-				return
-			}
+		if len(pass) == 0 {
+			next(w, r)
+			return
 		}
+
+		var jwt string // JWT-токен из куки
+		// получаем куку
+		cookie, err := r.Cookie("token")
+		if err == nil {
+			jwt = cookie.Value
+		}
+		var valid bool
+		// здесь код для валидации и проверки JWT-токена
+		claims := &authClaims{}
+		token, err := jwtlib.ParseWithClaims(jwt, claims, func(t *jwtlib.Token) (any, error) {
+			return []byte(pass), nil
+		})
+		if err == nil && token.Valid && claims.Hash == passwordHash(pass) {
+			valid = true
+		}
+
+		if !valid {
+			// возвращаем ошибку авторизации 401
+			http.Error(w, "Authentification required", http.StatusUnauthorized)
+			return
+		}
+
 		next(w, r)
 	})
 }

@@ -13,11 +13,11 @@ type TasksResp struct {
 func tasksHandler(w http.ResponseWriter, r *http.Request) {
 	tasks, err := db.Tasks(50, r.FormValue("search"))
 	if err != nil {
-		writeJSON(w, map[string]string{"error": err.Error()})
+		writeInternalError(w, err)
 		return
 	}
 
 	writeJSON(w, TasksResp{
 		Tasks: tasks,
-	})
+	}, http.StatusOK)
 }
